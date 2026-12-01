@@ -2,6 +2,8 @@
   if (window.__yatAudienceSite) return;
   window.__yatAudienceSite = true;
 
+  if (document.body?.dataset?.legal) return;
+
 
   // Site-local drawer assets. The microsite repository remains read-only.
   const corporateBase = (() => {
