@@ -23,7 +23,7 @@
   const CODY = `${PLATFORM}/5004/player/180827/cody-bellinger`;
   const CARD = `${PLATFORM}/?view=active&player=180827#player-180827`;
   const S3 = 'https://yatstats-assets.s3.us-west-2.amazonaws.com';
-  const LOGO = 'https://yatstats.github.io/hamilton-mvp/assets/img/yatstats-logo.png';
+  const LOGO = corporateBase + 'img/yatstats-wordmark-white.png';
   const YATI = `${S3}/yatstats/YaTi.png`;
   const BG = `${PLATFORM}/img/career-path-default.png`;
   const CODY_CUTOUT = `${S3}/players/cutouts/180827.png`;
