@@ -22,6 +22,7 @@
   const HS_BG = `${S3}/players/then/180827.jpg`;
   const NOW_BG = `${S3}/players/now/180827.jpg`;
   const SCHOOL_BG = `${S3}/schools/5004.png`;
+  const CODY_PROFILE = `${PLATFORM_ORIGIN}/5004/player/180827/cody-bellinger`;
 
   const TOPIC_BACKGROUNDS = {
     'Why YAT?STATS': { src: CAREER_BG, pos: 'center 48%' },
@@ -56,13 +57,13 @@
     'Home School': { action: 'openLogin', selector: '#btnAccount' },
     'Search': { action: 'openSearch', selector: '#openSearch' },
     'Flip Cards': { action: 'flipAll', selector: '#flipAllCards' },
-    'Favorite / Super Fan': { action: 'openFavorites', selector: '[data-open-favorites],#openFavorites' },
-    'Player Profile': { action: 'openPlayerProfile', selector: '.yat-card[data-playerid="180827"]' },
-    'Stats + News': { action: 'openStats', selector: '#ppTab-stats' },
-    'Golden Timeline': { action: 'openGoldenTimeline', selector: '#playerCareerImages' },
-    'Contribute': { action: 'openUpload', selector: '#ppTab-upload' },
-    'Program History': { action: 'openAllTime', selector: '[href="#sec-alltime"]' },
-    'Sponsors': { action: 'openPartners', selector: '[href="#sec-partner"]' }
+    'Favorite / Super Fan': { action: 'openFavorites', selector: '#openFavorites,[data-open-favorites]' },
+    'Player Profile': { action: 'openPlayerProfile', selector: '.yat-card[data-playerid="180827"],#player-180827', href: CODY_PROFILE },
+    'Stats + News': { action: 'openStats', selector: 'a[href="#ppTab-stats"],#ppTab-stats', href: `${CODY_PROFILE}#ppTab-stats` },
+    'Golden Timeline': { action: 'openGoldenTimeline', selector: '#playerCareerImages', href: `${CODY_PROFILE}#playerCareerImages` },
+    'Contribute': { action: 'openUpload', selector: 'a[href="#ppTab-upload"],#ppTab-upload', href: `${CODY_PROFILE}#ppTab-upload` },
+    'Program History': { action: 'openAllTime', selector: '[data-tab="alltime"],a[href="#sec-alltime"],#sec-alltime' },
+    'Sponsors': { action: 'openPartners', selector: '#sec-partner,a[href="#sec-partner"]' }
   };
 
   const style = document.createElement('style');
@@ -113,6 +114,10 @@
     let active = -1;
     let syncTimer = 0;
     let bridgeReady = false;
+    let actionSeq = 0;
+    let pendingAction = null;
+    let actionRetryTimer = null;
+    let helloRetryTimer = null;
 
     /* Assign a topic-specific visual bed to each stop now, while keeping the assets swappable later. */
     slides.forEach((slide) => {
@@ -126,10 +131,11 @@
     });
 
     /*
-      Keep the live Hamilton iframe stable. The original tour swaps frame.src whenever
-      the stop URL changes; that is what caused the visible reload from slide 3 -> 4.
-      Intercept subsequent .src assignments and preserve the current DOM/session state.
+      Keep the live Hamilton iframe stable. audience-site.js now checks this flag before
+      changing frame.src. The property override remains as a defensive fallback for any
+      older cached audience-site.js still running in the same browser.
     */
+    frame.dataset.tourStable = '1';
     const nativeSrc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'src');
     if (nativeSrc?.get && nativeSrc?.set) {
       try {
@@ -160,20 +166,50 @@
     // that flag. Since the two scripts are never loaded without each
     // other, this whole mechanism is simply removed rather than gated.
 
+    function clearActionRetry() {
+      if (actionRetryTimer) clearInterval(actionRetryTimer);
+      actionRetryTimer = null;
+    }
+
+    function postToFrame(payload) {
+      try { frame.contentWindow?.postMessage(payload, '*'); } catch (_) {}
+    }
+
+    function transmitPendingAction() {
+      if (!pendingAction) return;
+      pendingAction.attempts += 1;
+      postToFrame(pendingAction.payload);
+      if (pendingAction.attempts >= 40) clearActionRetry();
+    }
+
     function sendTourAction(index) {
+      clearActionRetry();
+      pendingAction = null;
       const slide = slides[index];
       if (!slide) return;
       const topic = slide.querySelector('.cap')?.textContent?.trim() || '';
       const command = TOUR_ACTIONS[topic];
-      const payload = {
-        source: 'yatstats-corporate-tour',
-        type: 'YAT_TOUR_ACTION',
-        topic,
-        action: command?.action || 'highlightOnly',
-        selector: command?.selector || null,
-        bridgeReady
+      if (!command) return;
+      const requestId = 'tour-' + (++actionSeq);
+      pendingAction = {
+        requestId,
+        attempts: 0,
+        payload: {
+          source: 'yatstats-corporate-tour',
+          type: 'YAT_TOUR_ACTION',
+          requestId,
+          topic,
+          action: command.action,
+          selector: command.selector || null,
+          href: command.href || null,
+          bridgeReady
+        }
       };
-      try { frame.contentWindow?.postMessage(payload, '*'); } catch (_) {}
+      transmitPendingAction();
+      actionRetryTimer = setInterval(() => {
+        if (!pendingAction) { clearActionRetry(); return; }
+        transmitPendingAction();
+      }, 300);
     }
 
     function syncActive(index) {
@@ -206,35 +242,43 @@
 
     window.addEventListener('message', (event) => {
       if (!trustedMicrositeOrigin(event.origin)) return;
-      if (event.data?.type === 'YAT_TOUR_ACK') bridgeReady = true;
+      const data = event.data || {};
+      if (data.type === 'YAT_TOUR_ACK') {
+        bridgeReady = true;
+        if (pendingAction) transmitPendingAction();
+        return;
+      }
+      if (data.type === 'YAT_TOUR_ACTION_RESULT' && pendingAction && data.requestId === pendingAction.requestId) {
+        if (data.ok) {
+          pendingAction = null;
+          clearActionRetry();
+        }
+      }
     });
 
-    // Same reasoning as device-preview-override.js's own retry loop: the
-    // framed page's bridge only starts listening once its React app has
-    // hydrated, which lags the browser's 'load' event, especially right
-    // after a fresh cross-origin navigation. Retry until confirmed rather
-    // than risk a single dropped HELLO leaving bridgeReady stuck false.
-    let helloRetryTimer = null;
-    frame.addEventListener('load', () => {
-      loader.classList.add('hidden');
+    function startHelloLoop() {
       bridgeReady = false;
-      clearInterval(helloRetryTimer); // A prior in-flight retry loop must not keep running (or pile up) past this new load.
+      clearInterval(helloRetryTimer);
+      let attempts = 0;
       const attempt = () => {
-        try {
-          frame.contentWindow?.postMessage({source:'yatstats-corporate-tour',type:'YAT_TOUR_HELLO'}, '*');
-        } catch (_) {}
+        if (bridgeReady || attempts >= 75) {
+          clearInterval(helloRetryTimer);
+          helloRetryTimer = null;
+          return;
+        }
+        attempts++;
+        postToFrame({source:'yatstats-corporate-tour',type:'YAT_TOUR_HELLO'});
       };
       attempt();
-      let attempts = 0;
-      // Widened to match device-preview-override.js's own retry window: a
-      // cold serverless start on a school subdomain that hasn't been hit
-      // recently can take several seconds before any JS reaches the browser,
-      // well past what hydration lag alone would need.
-      helloRetryTimer = setInterval(() => {
-        attempts++;
-        if (bridgeReady || attempts >= 75) { clearInterval(helloRetryTimer); return; }
-        attempt();
-      }, 400);
+      helloRetryTimer = setInterval(attempt, 400);
+    }
+
+    // Start immediately in case the iframe finished loading before this deferred
+    // script attached its load listener, and restart after every real navigation.
+    startHelloLoop();
+    frame.addEventListener('load', () => {
+      loader.classList.add('hidden');
+      startHelloLoop();
     });
 
     slides.forEach((slide, i) => slide.classList.toggle('is-active', i === 0));
