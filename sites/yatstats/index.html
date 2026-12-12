@@ -36,7 +36,24 @@
   .brand>p:not(.connect){width:100%;text-align:left}
   .brand img{display:block;width:100%;height:auto;margin-top:0}
   .brand h1{margin:0;width:100%}
-  .yat-news-link{display:block;margin-top:8px;color:#fff;font:700 clamp(10px,2.2vw,14px)/1.3 Montserrat,Arial,sans-serif;text-decoration:underline}
+  /* Reserve the added button's height above the existing hero, rather than
+     shifting the photo down or floating a link over the player's face. */
+  .brand{
+    --yat-cta-height:32px;
+    --yat-cta-gap:4px;
+    --yat-old-link-space:calc(8px + 1.3 * clamp(10px,2.2vw,14px));
+    margin-top:calc(var(--yat-old-link-space) - var(--yat-cta-height) - var(--yat-cta-gap));
+  }
+  .brand .yat-home-search-button{
+    display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+    width:100%;height:var(--yat-cta-height);min-height:var(--yat-cta-height);
+    padding:0 5px;line-height:1.1;text-decoration:none;white-space:normal;
+  }
+  .brand .yat-stories-button{
+    margin-top:var(--yat-cta-gap);color:#ffcf45;
+    font-size:clamp(11px,1.7vw,16px);
+  }
+  .brand .yat-home-search-button:focus-visible{outline:2px solid #ffcf7a;outline-offset:2px}
 
   /* The team celebrating, screened back, with the slogan printed over it. */
   .hero{position:relative;margin-top:clamp(10px,3vh,34px);min-height:clamp(240px,46vh,480px);display:flex;align-items:flex-start}
@@ -109,7 +126,7 @@
     :root{--yat-message-h:calc(104px / 3);--yat-mascot-w:68px}
     .splash{height:100vh;height:100svh;height:100dvh;min-height:0;padding:0 0 max(4px,env(safe-area-inset-bottom));overflow:hidden}
     .intro{display:flex;flex:0 0 min(80svh,calc(114.5vw + 14px));height:min(80svh,calc(114.5vw + 14px));flex-direction:column;justify-content:space-between;min-height:0}
-    .brand{position:relative;z-index:3;flex:0 0 auto;width:clamp(112px,36vw,290px);margin-left:auto;margin-right:clamp(28px,8vw,52px);padding-top:clamp(70px,28vw,113px);padding-bottom:calc(clamp(2px,.4svh,4px) + clamp(5.8px,1.82vw,9px));transform:translateY(clamp(30px,10vw,40px))}
+    .brand{position:relative;z-index:3;flex:0 0 auto;width:clamp(112px,36vw,290px);margin-left:auto;margin-right:clamp(28px,8vw,52px);padding-top:clamp(70px,28vw,113px);padding-bottom:calc(clamp(2px,.4svh,4px) + clamp(5.8px,1.82vw,9px));transform:none}
     .brand>p:not(.connect){width:100%;text-align:left;transform:none}
     .brand img{width:100%;margin-top:0}
     .hero{isolation:isolate;flex:1 1 auto;min-height:clamp(168px,56vw,220px);max-height:clamp(190px,60vw,236px);margin-top:clamp(5px,.8svh,9px)}
@@ -136,11 +153,10 @@
     .tour img{width:clamp(23px,6.5vw,28px);height:clamp(23px,6.5vw,28px)}
   }
   @media (max-height:500px){
-    .yat-news-link{position:fixed;right:clamp(18px,8vw,52px);bottom:calc(var(--yat-message-h) + var(--yat-dock-h) + env(safe-area-inset-bottom) + 8px);z-index:21;margin:0}
+    .brand{margin-top:0;padding-top:clamp(24px,9svh,44px);transform:none}
   }
   @media (max-width:300px){
     .intro{flex-basis:min(80svh,calc(120vw + 14px));height:min(80svh,calc(120vw + 14px))}
-    .brand{transform:translateY(clamp(14px,6vw,24px))}
   }
   @media (prefers-reduced-motion:reduce){
     .ticker-track{animation:none;width:100%;justify-content:center;flex-wrap:wrap}
@@ -161,7 +177,7 @@
       <p>Stories and Stats!</p>
       <h1 style="margin:0;width:100%"><img src="img/yatstats-logo-stacked.webp" width="900" height="419" alt="YAT?STATS"></h1>
       <button type="button" class="yat-home-search-button" data-yat-global-search-open aria-controls="drawerLeft" aria-expanded="false">SEARCH OUR GLOBAL DATABASE</button>
-      <a class="yat-news-link" href="https://blog.yatstats.com/">YAT?STATS NEWS</a>
+      <a class="yat-home-search-button yat-stories-button" href="https://blog.yatstats.com/">YAT STORIES</a>
     </header>
 
     <section class="hero">
